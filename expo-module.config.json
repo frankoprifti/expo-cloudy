@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["ExpoCloudyModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.cloudy.ExpoCloudyModule"]
+  }
+}

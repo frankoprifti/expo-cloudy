@@ -1,0 +1,22 @@
+# Expo module
+build/
+node_modules/
+*.log
+
+# macOS
+.DS_Store
+
+# Xcode / CocoaPods
+ios/Pods/
+ios/build/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/.cxx/
+*.iml
+.idea/
+
+# Expo
+.expo/
+web-build/

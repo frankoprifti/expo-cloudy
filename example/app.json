@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "expo-cloudy-example",
+    "slug": "expo-cloudy-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "expo.modules.cloudy.example"
+    },
+    "android": {
+      "package": "expo.modules.cloudy.example",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

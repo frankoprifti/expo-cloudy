@@ -1,6 +1,6 @@
 {
   "name": "expo-cloudy",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Blur and progressive (gradient) blur for Expo and React Native — a native port of skydoves/Cloudy",
   "main": "build/index.js",
   "types": "build/index.d.ts",

@@ -104,9 +104,13 @@ class ExpoCloudyView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   companion object {
-    // Single-pass gaussian approximation with a per-pixel radius that ramps
-    // along the requested direction. `direction`: 0=T→B, 1=B→T, 2=L→R, 3=R→L,
-    // 4=edges (clear center → blurred edges).
+    // Per-pixel radius ramps along the requested direction (same as before), but
+    // the blur itself is now a dithered concentric-disk sample instead of a
+    // square grid: samples sit on rings at increasing radii with a per-pixel
+    // random rotation (interleaved gradient noise). That trades the old grid's
+    // axis-aligned banding for fine noise, which reads as a much smoother blur
+    // at the same or lower sample budget. `direction`: 0=T→B, 1=B→T, 2=L→R,
+    // 3=R→L, 4=edges (clear center → blurred edges).
     private const val PROGRESSIVE_AGSL = """
       uniform shader inputShader;
       uniform float2 iResolution;
@@ -115,7 +119,7 @@ class ExpoCloudyView(context: Context, appContext: AppContext) : ExpoView(contex
       uniform float endFrac;
       uniform int direction;
 
-      const int KERNEL = 4;
+      const float TAU = 6.28318530718;
 
       float progressAt(float2 coord) {
         float2 uv = coord / iResolution;
@@ -125,6 +129,12 @@ class ExpoCloudyView(context: Context, appContext: AppContext) : ExpoView(contex
         if (direction == 3) { return 1.0 - uv.x; }
         float2 d = abs(uv - 0.5) * 2.0;
         return max(d.x, d.y);
+      }
+
+      // Interleaved gradient noise: a cheap per-pixel pseudo-random angle used
+      // to rotate the sample rings so banding turns into fine, unstructured noise.
+      float dither(float2 coord) {
+        return fract(52.9829189 * fract(dot(coord, float2(0.06711056, 0.00583715))));
       }
 
       half4 main(float2 coord) {
@@ -141,13 +151,63 @@ class ExpoCloudyView(context: Context, appContext: AppContext) : ExpoView(contex
         }
 
         float sigma = max(radius * 0.5, 0.0001);
-        half4 sum = half4(0.0);
-        float total = 0.0;
+        float invTwoSigma2 = 1.0 / (2.0 * sigma * sigma);
+        float rotation = dither(coord) * TAU;
 
-        for (int x = -KERNEL; x <= KERNEL; x++) {
-          for (int y = -KERNEL; y <= KERNEL; y++) {
-            float2 off = float2(float(x), float(y)) * (radius / float(KERNEL));
-            float w = exp(-(off.x * off.x + off.y * off.y) / (2.0 * sigma * sigma));
+        half4 sum = inputShader.eval(coord);
+        float total = 1.0;
+
+        // Ring 1
+        {
+          float ringRadius = radius * 0.25;
+          float w = exp(-(ringRadius * ringRadius) * invTwoSigma2);
+          const int SAMPLES = 6;
+          float angleStep = TAU / float(SAMPLES);
+          for (int s = 0; s < SAMPLES; s++) {
+            float angle = rotation + angleStep * float(s);
+            float2 off = float2(cos(angle), sin(angle)) * ringRadius;
+            sum += inputShader.eval(coord + off) * w;
+            total += w;
+          }
+        }
+
+        // Ring 2
+        {
+          float ringRadius = radius * 0.5;
+          float w = exp(-(ringRadius * ringRadius) * invTwoSigma2);
+          const int SAMPLES = 10;
+          float angleStep = TAU / float(SAMPLES);
+          for (int s = 0; s < SAMPLES; s++) {
+            float angle = rotation + angleStep * float(s);
+            float2 off = float2(cos(angle), sin(angle)) * ringRadius;
+            sum += inputShader.eval(coord + off) * w;
+            total += w;
+          }
+        }
+
+        // Ring 3
+        {
+          float ringRadius = radius * 0.75;
+          float w = exp(-(ringRadius * ringRadius) * invTwoSigma2);
+          const int SAMPLES = 14;
+          float angleStep = TAU / float(SAMPLES);
+          for (int s = 0; s < SAMPLES; s++) {
+            float angle = rotation + angleStep * float(s);
+            float2 off = float2(cos(angle), sin(angle)) * ringRadius;
+            sum += inputShader.eval(coord + off) * w;
+            total += w;
+          }
+        }
+
+        // Ring 4 (outer edge)
+        {
+          float ringRadius = radius;
+          float w = exp(-(ringRadius * ringRadius) * invTwoSigma2);
+          const int SAMPLES = 18;
+          float angleStep = TAU / float(SAMPLES);
+          for (int s = 0; s < SAMPLES; s++) {
+            float angle = rotation + angleStep * float(s);
+            float2 off = float2(cos(angle), sin(angle)) * ringRadius;
             sum += inputShader.eval(coord + off) * w;
             total += w;
           }
